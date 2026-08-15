@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>麻雀 手牌得点計算機</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .score-table td, .score-table th { padding: 4px 8px; font-size: 12px; }
+  .highlight-cell { background: #fef3c7; font-weight: bold; }
+</style>
+</head>
+<body class="bg-green-950 text-white min-h-screen">
+<div class="max-w-5xl mx-auto p-4">
+  <header class="text-center mb-5">
+    <h1 class="text-2xl font-bold text-yellow-300">🀄 麻雀 手牌得点計算機</h1>
+    <p class="text-green-300 text-sm">符/飜 → 点数早見（日本ルール）</p>
+  </header>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+    <!-- 入力パネル -->
+    <div class="lg:col-span-1 space-y-4">
+      <!-- 親/子・ツモ/ロン -->
+      <div class="bg-green-900 rounded-2xl p-4">
+        <div class="mb-3">
+          <div class="text-sm text-green-300 mb-2">親 / 子</div>
+          <div class="flex gap-2">
+            <button id="btnOya" onclick="setPlayer('oya')" class="flex-1 py-2 rounded-lg font-bold text-sm bg-yellow-500 text-black transition">親</button>
+            <button id="btnKo" onclick="setPlayer('ko')" class="flex-1 py-2 rounded-lg font-bold text-sm bg-gray-700 text-white transition">子</button>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm text-green-300 mb-2">ツモ / ロン</div>
+          <div class="flex gap-2">
+            <button id="btnTsumo" onclick="setWin('tsumo')" class="flex-1 py-2 rounded-lg font-bold text-sm bg-cyan-600 transition">ツモ</button>
+            <button id="btnRon" onclick="setWin('ron')" class="flex-1 py-2 rounded-lg font-bold text-sm bg-gray-700 text-white transition">ロン</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 符・飜入力 -->
+      <div class="bg-green-900 rounded-2xl p-4 space-y-3">
+        <div>
+          <label class="block text-sm text-green-300 mb-1" for="fu">符数</label>
+          <select id="fu" class="w-full bg-green-800 border border-green-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            <option value="20">20符（七対子など）</option>
+            <option value="25">25符（七対子ツモ）</option>
+            <option value="30" selected>30符</option>
+            <option value="40">40符</option>
+            <option value="50">50符</option>
+            <option value="60">60符</option>
+            <option value="70">70符</option>
+            <option value="80">80符</option>
+            <option value="90">90符</option>
+            <option value="100">100符</option>
+            <option value="110">110符</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm text-green-300 mb-1" for="han">飜数</label>
+          <select id="han" class="w-full bg-green-800 border border-green-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            <option value="1">1飜</option>
+            <option value="2">2飜</option>
+            <option value="3" selected>3飜</option>
+            <option value="4">4飜</option>
+            <option value="5">5飜（満貫）</option>
+            <option value="6">6飜（跳満）</option>
+            <option value="7">7飜（跳満）</option>
+            <option value="8">8飜（倍満）</option>
+            <option value="9">9飜（倍満）</option>
+            <option value="10">10飜（倍満）</option>
+            <option value="11">11飜（三倍満）</option>
+            <option value="12">12飜（三倍満）</option>
+            <option value="13">13飜（役満）</option>
+            <option value="yakuman">役満</option>
+            <option value="double_yakuman">ダブル役満</option>
+          </select>
+        </div>
+        <button onclick="calculate()" class="w-full py-2 bg-yellow-500 hover:bg-yellow-400 text-black rounded-lg font-bold transition">
+          計算する
+        </button>
+      </div>
+
+      <!-- 結果 -->
+      <div id="result" class="bg-green-900 rounded-2xl p-4 hidden">
+        <div class="text-green-300 text-sm mb-2">得点</div>
+        <div id="scoreMain" class="text-3xl font-bold text-yellow-300"></div>
+        <div id="scoreDetail" class="text-sm text-green-300 mt-2"></div>
+        <div id="scoreName" class="text-xs text-yellow-500 mt-1"></div>
+      </div>
+
+      <!-- 符計算チェックリスト -->
+      <div class="bg-green-900 rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-green-300 mb-2">符計算メモ</h2>
+        <div class="text-xs space-y-1 text-green-200">
+          <div class="font-bold text-yellow-300 border-b border-green-700 pb-1 mb-1">基本符</div>
+          <div>• 副底: <span class="text-yellow-300">30符（ロン）/ 20符（ツモ）</span></div>
+          <div>• 門前清ロン: <span class="text-yellow-300">+10符</span></div>
+          <div>• ツモ: <span class="text-yellow-300">+2符</span></div>
+          <div class="font-bold text-yellow-300 border-b border-green-700 pb-1 mt-2 mb-1">雀頭符</div>
+          <div>• 役牌（自風・場風・三元）: <span class="text-yellow-300">+2符</span></div>
+          <div>• その他: 0符</div>
+          <div class="font-bold text-yellow-300 border-b border-green-700 pb-1 mt-2 mb-1">面子符</div>
+          <div>• 順子: 0符</div>
+          <div>• 刻子（数牌中張・明）: 2符</div>
+          <div>• 刻子（数牌中張・暗）: 4符</div>
+          <div>• 刻子（字牌・明）: 4符</div>
+          <div>• 刻子（字牌・暗）: 8符</div>
+          <div>• 刻子（老頭牌・明）: 8符</div>
+          <div>• 刻子（老頭牌・暗）: 16符</div>
+          <div>• 槓子: 刻子×4</div>
+          <div class="font-bold text-yellow-300 border-b border-green-700 pb-1 mt-2 mb-1">待ち符</div>
+          <div>• 両面・双碰: 0符</div>
+          <div>• 辺張・嵌張・単騎: <span class="text-yellow-300">+2符</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 点数早見表 & 役一覧 -->
+    <div class="lg:col-span-2 space-y-4">
+
+      <!-- 点数早見表 -->
+      <div class="bg-green-900 rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-green-300 mb-2">点数早見表（子・ロン基準）</h2>
+        <div class="overflow-x-auto">
+          <table class="score-table w-full border-collapse">
+            <thead>
+              <tr class="text-green-400">
+                <th class="text-left border border-green-700">符＼飜</th>
+                <th class="border border-green-700 text-center">1</th>
+                <th class="border border-green-700 text-center">2</th>
+                <th class="border border-green-700 text-center">3</th>
+                <th class="border border-green-700 text-center">4</th>
+                <th class="border border-green-700 text-center">満貫+</th>
+              </tr>
+            </thead>
+            <tbody id="scoreTable"></tbody>
+          </table>
+        </div>
+        <p class="text-xs text-green-500 mt-1">※ 満貫以上は符に依らず固定。強調セルは現在の選択。</p>
+      </div>
+
+      <!-- 役一覧 -->
+      <div class="bg-green-900 rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-green-300 mb-3">役名クイックリファレンス</h2>
+        <div class="overflow-y-auto max-h-72">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 text-xs" id="yakuList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+let player = 'oya'; // oya or ko
+let win = 'tsumo';
+
+function setPlayer(p) {
+  player = p;
+  document.getElementById('btnOya').className = 'flex-1 py-2 rounded-lg font-bold text-sm transition ' + (p==='oya'?'bg-yellow-500 text-black':'bg-gray-700 text-white');
+  document.getElementById('btnKo').className = 'flex-1 py-2 rounded-lg font-bold text-sm transition ' + (p==='ko'?'bg-yellow-500 text-black':'bg-gray-700 text-white');
+}
+
+function setWin(w) {
+  win = w;
+  document.getElementById('btnTsumo').className = 'flex-1 py-2 rounded-lg font-bold text-sm transition ' + (w==='tsumo'?'bg-cyan-600':'bg-gray-700 text-white');
+  document.getElementById('btnRon').className = 'flex-1 py-2 rounded-lg font-bold text-sm transition ' + (w==='ron'?'bg-cyan-600':'bg-gray-700 text-white');
+}
+
+// 基本点数計算（子・ロン）
+function baseScore(fu, han) {
+  if (han >= 13) return 32000; // 役満
+  if (han >= 11) return 24000; // 三倍満
+  if (han >= 8) return 16000;  // 倍満
+  if (han >= 6) return 12000;  // 跳満
+  if (han >= 5) return 8000;   // 満貫
+  // 基本点 = fu × 2^(han+2)
+  const base = fu * Math.pow(2, han + 2);
+  if (base >= 2000) return 8000; // 満貫 (切り上げ)
+  return base;
+}
+
+function roundUp100(n) { return Math.ceil(n / 100) * 100; }
+
+function calcScore(fu, han, isOya, isTsumo) {
+  if (han === 'yakuman') return calcYakuman(isOya, isTsumo, 1);
+  if (han === 'double_yakuman') return calcYakuman(isOya, isTsumo, 2);
+  const h = parseInt(han);
+  const base = baseScore(parseInt(fu), h);
+  const manganBase = base >= 2000;
+
+  if (manganBase || h >= 5) {
+    // 満貫以上：固定
+    const bases = {5:8000,6:12000,7:12000,8:16000,9:16000,10:16000,11:24000,12:24000,13:32000};
+    const b = bases[h] || 8000;
+    if (isOya) {
+      if (isTsumo) return { main: roundUp100(b*2)+'点オール', total: roundUp100(b*2)*3 };
+      return { main: roundUp100(b*6)+'点', total: roundUp100(b*6) };
+    } else {
+      if (isTsumo) {
+        const ko = roundUp100(b); const oya = roundUp100(b*2);
+        return { main: `子${ko}・親${oya}`, total: ko*2+oya };
+      }
+      return { main: roundUp100(b*4)+'点', total: roundUp100(b*4) };
+    }
+  }
+
+  // 通常計算
+  if (isOya) {
+    if (isTsumo) {
+      const each = roundUp100(base * 2);
+      return { main: `${each}点オール`, total: each * 3 };
+    } else {
+      return { main: `${roundUp100(base * 6)}点`, total: roundUp100(base * 6) };
+    }
+  } else {
+    if (isTsumo) {
+      const ko = roundUp100(base);
+      const oya = roundUp100(base * 2);
+      return { main: `子${ko}・親${oya}`, total: ko * 2 + oya };
+    } else {
+      return { main: `${roundUp100(base * 4)}点`, total: roundUp100(base * 4) };
+    }
+  }
+}
+
+function calcYakuman(isOya, isTsumo, mult) {
+  const base = isOya ? 48000 : 32000;
+  const b = base * mult;
+  if (isOya) {
+    if (isTsumo) return { main: `${b/3}点オール`, total: b };
+    return { main: `${b}点`, total: b };
+  } else {
+    if (isTsumo) {
+      const ko = b/4; const oya = b/2;
+      return { main: `子${ko}・親${oya}`, total: b };
+    }
+    return { main: `${b}点`, total: b };
+  }
+}
+
+const hanNames = {5:'満貫',6:'跳満',7:'跳満',8:'倍満',9:'倍満',10:'倍満',11:'三倍満',12:'三倍満',13:'役満'};
+
+function calculate() {
+  const fu = document.getElementById('fu').value;
+  const han = document.getElementById('han').value;
+  const isOya = player === 'oya';
+  const isTsumo = win === 'tsumo';
+
+  const res = calcScore(fu, han, isOya, isTsumo);
+  document.getElementById('scoreMain').textContent = res.main;
+  const hanNum = parseInt(han);
+  document.getElementById('scoreDetail').textContent =
+    `${fu}符 ${isNaN(hanNum)?han:hanNum+'飜'} ・ ${isOya?'親':'子'} ・ ${isTsumo?'ツモ':'ロン'} → 合計 ${res.total.toLocaleString()}点`;
+  document.getElementById('scoreName').textContent = hanNames[hanNum] ? `（${hanNames[hanNum]}）` : '';
+  document.getElementById('result').classList.remove('hidden');
+  renderScoreTable(fu, han);
+}
+
+function renderScoreTable(selFu, selHan) {
+  const fuList = [20,25,30,40,50,60,70,80,90,100,110];
+  const hanList = [1,2,3,4,'5+'];
+  let html = '';
+  fuList.forEach(fu => {
+    html += '<tr>';
+    html += `<td class="border border-green-700 text-green-300 font-mono">${fu}符</td>`;
+    [1,2,3,4,5].forEach((han, hi) => {
+      const isSelFu = parseInt(selFu) === fu;
+      const isSelHan = parseInt(selHan) === han || (han === 5 && parseInt(selHan) >= 5);
+      const cls = (isSelFu && isSelHan) ? 'highlight-cell text-black' : 'text-green-200';
+      if (han >= 5 && hi === 4) {
+        html += `<td class="border border-green-700 text-center ${cls}">8000/満</td>`;
+      } else if (han < 5) {
+        const base = baseScore(fu, han);
+        const score = roundUp100(base * 4); // 子ロン
+        if (score === 0) { html += `<td class="border border-green-700 text-center text-gray-600">—</td>`; }
+        else { html += `<td class="border border-green-700 text-center ${cls}">${score.toLocaleString()}</td>`; }
+      }
+    });
+    html += '</tr>';
+  });
+  document.getElementById('scoreTable').innerHTML = html;
+}
+
+// 役一覧（50役）
+const YAKU = [
+  ['立直(リーチ)','1'],['門前清自摸和','1'],['断么九','1'],['平和','1'],['一盃口','1'],
+  ['役牌 白','1'],['役牌 發','1'],['役牌 中','1'],['役牌 自風','1'],['役牌 場風','1'],
+  ['海底摸月','1'],['河底撈魚','1'],['嶺上開花','1'],['搶槓','1'],['一発','1'],
+  ['七対子','2'],['混全帯么九','2'],['一気通貫','2'],['三色同順','2'],['三色同刻','2'],
+  ['対々和','2'],['三暗刻','2'],['小三元','2'],['混老頭','2'],['三槓子','2'],
+  ['ダブル立直','2'],['二盃口','3'],['純全帯么九','3'],['混一色','3'],['清一色','6'],
+  ['天和','役満'],['地和','役満'],['大三元','役満'],['四暗刻','役満'],['字一色','役満'],
+  ['緑一色','役満'],['清老頭','役満'],['九蓮宝燈','役満'],['国士無双','役満'],['大四喜','役満'],
+  ['小四喜','役満'],['四槓子','役満'],['四暗刻単騎','W役満'],['国士無双十三面','W役満'],
+  ['大四喜','W役満'],['九蓮宝燈九面','W役満'],['嶺上開花（門前）','特殊'],
+  ['流し満貫','特殊'],['人和','役満'],['碧一色','役満'],
+];
+
+function renderYakuList() {
+  const el = document.getElementById('yakuList');
+  el.innerHTML = YAKU.map(([name, han]) => {
+    const color = han==='役満'?'text-yellow-300':han==='W役満'?'text-red-400':han==='特殊'?'text-blue-300':'text-green-300';
+    return `<div class="flex justify-between border-b border-green-800 py-0.5">
+      <span>${escapeHtml(name)}</span>
+      <span class="${color} font-mono ml-2">${escapeHtml(han)}</span>
+    </div>`;
+  }).join('');
+}
+
+renderYakuList();
+renderScoreTable(30, 3);
+</script>
+</body>
+</html>
